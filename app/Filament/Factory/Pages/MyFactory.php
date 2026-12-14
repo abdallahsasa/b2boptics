@@ -198,12 +198,16 @@ class MyFactory extends Page
                     ->schema([
                         FileUpload::make('logo')
                             ->image()
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                            ->maxSize(5120)
                             ->disk('public')
                             ->directory('factories')
                             ->label(__('Company Logo'))
                             ->helperText(__('Recommended: 512x512 pixels (1:1 ratio).')),
                         FileUpload::make('banner')
                             ->image()
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                            ->maxSize(5120)
                             ->disk('public')
                             ->directory('factories')
                             ->label(__('Cover Banner'))

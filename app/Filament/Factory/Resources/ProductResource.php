@@ -164,6 +164,8 @@ class ProductResource extends Resource
                                 'max' => auth()->user()?->factory?->maxImagesPerProduct() ?? 10,
                             ]))
                             ->image()
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                            ->maxSize(5120)
                             ->multiple()
                             ->reorderable()
                             ->appendFiles()

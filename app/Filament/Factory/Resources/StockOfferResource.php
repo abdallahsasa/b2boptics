@@ -130,11 +130,14 @@ class StockOfferResource extends Resource
                         FileUpload::make('image')
                             ->label(__('Deal Image'))
                             ->image()
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                            ->maxSize(5120)
                             ->disk('public')
                             ->directory('stock-offers'),
                         FileUpload::make('pdf_file')
                             ->label(__('Brochure / Specification PDF'))
                             ->acceptedFileTypes(['application/pdf'])
+                            ->maxSize(10240)
                             ->disk('public')
                             ->directory('stock-offers/catalogs')
                             ->helperText(__('Upload lot manifest, technical spec sheet, or PDF brochure.')),

@@ -16,6 +16,7 @@ class FactoryChat extends Component
 
     public function mount(Conversation $conversation)
     {
+        $this->authorizeConversation($conversation);
         $this->conversation = $conversation;
     }
 
@@ -27,6 +28,12 @@ class FactoryChat extends Component
 
     public function sendMessage()
     {
+        $this->authorizeConversation($this->conversation);
+
+        $this->validate([
+            'newMessage' => 'required|string|max:5000',
+        ]);
+
         if (trim($this->newMessage) === '') {
             return;
         }
@@ -46,6 +53,22 @@ class FactoryChat extends Component
         }
         
         $this->newMessage = '';
+    }
+
+    protected function authorizeConversation(Conversation $conversation): void
+    {
+        $user = Auth::user();
+        if (!$user) {
+            abort(403);
+        }
+
+        $isAdmin = $user->hasRole(['super_admin', 'admin']);
+        $isFactoryOwner = $user->factory && (int) $user->factory->id === (int) $conversation->factory_id;
+        $isParticipant = $conversation->participants()->where('user_id', $user->id)->exists();
+
+        if (!$isAdmin && !$isFactoryOwner && !$isParticipant) {
+            abort(403);
+        }
     }
 
     public function render()

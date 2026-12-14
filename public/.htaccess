@@ -5,6 +5,20 @@
 
     RewriteEngine On
 
+    # Block access to hidden dotfiles (.env, .git, etc.) except .well-known
+    RewriteRule "(^|/)\.(?!well-known/)" - [F,L]
+
+    # Block direct access to sensitive backup/config/log files
+    <FilesMatch "\.(env|log|sql|bak|old|swp|ini|sh|yml|yaml|lock)$">
+        <IfModule mod_authz_core.c>
+            Require all denied
+        </IfModule>
+        <IfModule !mod_authz_core.c>
+            Order allow,deny
+            Deny from all
+        </IfModule>
+    </FilesMatch>
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

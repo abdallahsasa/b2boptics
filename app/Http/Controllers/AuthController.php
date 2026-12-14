@@ -64,6 +64,7 @@ class AuthController extends Controller
         }
 
         Auth::login($user);
+        $request->session()->regenerate();
 
         return response()->json([
             'success' => true,
@@ -80,6 +81,8 @@ class AuthController extends Controller
         ]);
 
         if (Auth::attempt($request->only('email', 'password'))) {
+            $request->session()->regenerate();
+
             return response()->json(['success' => true, 'user' => Auth::user()]);
         }
 

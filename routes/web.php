@@ -66,7 +66,7 @@ Route::group([
         }
 
         return redirect()->back()->with('contact_success', __('Thank you! Your message has been sent to our support team.'));
-    })->name('pages.contact.submit');
+    })->middleware('throttle:5,1')->name('pages.contact.submit');
     Route::view('/privacy-policy', 'pages.privacy')->name('pages.privacy');
 
     // Marketplace
@@ -87,7 +87,7 @@ Route::group([
     Route::group(['prefix' => 'stock-deals', 'as' => 'stock-offers.'], function () {
         Route::get('/', [StockOfferController::class, 'index'])->name('index');
         Route::get('/{stockOffer}', [StockOfferController::class, 'show'])->name('show');
-        Route::post('/{stockOffer}/request', [StockOfferController::class, 'request'])->name('request');
+        Route::post('/{stockOffer}/request', [StockOfferController::class, 'request'])->middleware('throttle:10,1')->name('request');
     });
     // Sourcing Requests ("Find Your Best Deal")
     Route::group(['prefix' => 'find-deal', 'as' => 'sourcing.'], function () {
@@ -106,49 +106,53 @@ Route::group([
 
     // Frontend Auth
     Route::group(['prefix' => 'api-auth', 'as' => 'api-auth.'], function () {
-        Route::post('/login', [AuthController::class, 'login'])->name('login');
-        Route::post('/register', [AuthController::class, 'register'])->name('register');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('register');
     });
     
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // Social Auth Placeholders
+    // Social Auth Placeholders (restricted to allowlisted providers and escaped)
     Route::group(['prefix' => 'auth', 'as' => 'auth.'], function () {
-        Route::get('/{provider}/redirect', function ($provider) {
-            return "Redirecting to $provider...";
-        })->name('redirect');
-        Route::get('/{provider}/callback', function ($provider) {
-            return "Callback from $provider...";
-        })->name('callback');
+        Route::get('/{provider}/redirect', function (string $provider) {
+            abort(404);
+        })->whereIn('provider', ['google', 'apple', 'linkedin'])->name('redirect');
+        Route::get('/{provider}/callback', function (string $provider) {
+            abort(404);
+        })->whereIn('provider', ['google', 'apple', 'linkedin'])->name('callback');
     });
 });
 
-// Language Switcher - Handles switching and redirects to the same page with new prefix
+// Language Switcher - Handles switching and redirects safely to same-origin path with new prefix
 Route::get('/lang/{locale}', function ($locale) {
     $locales = ['en', 'ar', 'tr', 'zh', 'ru', 'de', 'es', 'fr', 'it'];
-    if (in_array($locale, $locales)) {
+    if (in_array($locale, $locales, true)) {
         session(['locale' => $locale]);
 
         if (auth()->check() && auth()->user()->factory) {
             auth()->user()->factory->update(['language' => $locale]);
         }
-        
+
         $previousUrl = url()->previous();
-        $path = parse_url($previousUrl, PHP_URL_PATH);
-        $segments = explode('/', trim($path, '/'));
-        
-        if (count($segments) > 0 && in_array($segments[0], ['factory', 'admin'])) {
-            return redirect($previousUrl);
+        $parsed = parse_url($previousUrl ?: '');
+        $previousHost = $parsed['host'] ?? null;
+        $isSameOrigin = empty($previousHost) || strcasecmp($previousHost, request()->getHost()) === 0;
+        $path = $isSameOrigin ? ($parsed['path'] ?? '/') : '/';
+        $query = ($isSameOrigin && !empty($parsed['query'])) ? ('?' . $parsed['query']) : '';
+        $segments = array_values(array_filter(explode('/', trim($path, '/'))));
+
+        if (count($segments) > 0 && in_array($segments[0], ['factory', 'admin'], true)) {
+            return redirect('/' . implode('/', $segments) . $query);
         }
 
-        if (count($segments) > 0 && in_array($segments[0], $locales)) {
+        if (count($segments) > 0 && in_array($segments[0], $locales, true)) {
             $segments[0] = $locale;
-            return redirect('/' . implode('/', $segments));
+            return redirect('/' . implode('/', $segments) . $query);
         }
-        
+
         return redirect('/' . $locale);
     }
-    return redirect()->back();
+    return redirect('/en');
 })->name('lang.switch');
 
 // Fallback for root (optional, middleware usually handles it but good to have)

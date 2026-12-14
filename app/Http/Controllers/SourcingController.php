@@ -50,10 +50,14 @@ class SourcingController extends Controller
 
     public function show($locale, BuyerRequest $buyerRequest)
     {
+        $isAdmin = Auth::check() && Auth::user()->hasRole(['super_admin', 'admin']);
+        $isOwner = Auth::check() && (int) Auth::id() === (int) $buyerRequest->buyer_id;
+
+        if ($buyerRequest->status !== 'approved' && !$isAdmin && !$isOwner) {
+            abort(404);
+        }
+
         $buyerRequest->load(['category', 'subcategory', 'offers.factory.country']);
-        
-        // If the user is a supplier (factory owner), they might see "Unlock" logic
-        // For MVP, we just show the details if approved
         
         return view('sourcing.show', compact('buyerRequest'));
     }
