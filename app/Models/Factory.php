@@ -180,6 +180,11 @@ class Factory extends Model implements HasMedia
 
     public function getWhatsappUrlAttribute(): ?string
     {
+        return $this->whatsappUrl();
+    }
+
+    public function whatsappUrl(?string $sourceUrl = null): ?string
+    {
         $raw = trim((string) ($this->whatsapp ?: $this->phone));
         if ($raw === '') {
             return null;
@@ -194,8 +199,18 @@ class Factory extends Model implements HasMedia
             return null;
         }
 
+        $pageUrl = trim((string) ($sourceUrl ?: (app()->runningInConsole() ? '' : request()->fullUrl())));
+        if ($pageUrl === '' && !empty($this->slug)) {
+            $pageUrl = rtrim(config('app.url', 'https://opticb2b.com'), '/') . '/' . (app()->getLocale() ?: 'en') . '/factories/' . $this->slug;
+        }
+
         $name = $this->getTranslation('official_name', app()->getLocale()) ?: $this->official_name;
-        $text = rawurlencode(__('Hello :name, I found your supplier profile on OpticB2B and would like to inquire.', ['name' => $name]));
+        $message = __('Hello :name, I found your supplier profile on OpticB2B and would like to inquire.', ['name' => $name]);
+        if ($pageUrl !== '') {
+            $message .= "\n" . $pageUrl;
+        }
+
+        $text = rawurlencode($message);
 
         return "https://wa.me/{$digits}?text={$text}";
     }
